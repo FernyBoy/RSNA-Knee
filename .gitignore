@@ -56,6 +56,8 @@ secrets.*
 data/
 datasets/
 *.csv
+!datos/pseudo_etiquetas/*.csv
+!experimentos.csv
 *.parquet
 *.h5
 *.hdf5
@@ -100,3 +102,7 @@ site/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ---------- Archivos de Yuca ----------
+jobs/
+yuca/

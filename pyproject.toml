@@ -6,8 +6,9 @@ readme = "README.md"
 authors = [
     { name = "Fernando Borquez", email = "fernandoborquez215@gmail.com" }
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 dependencies = [
+    "anthropic>=2.14.0",
     "catppuccin>=3.0.0",
     "catppuccin-matplotlib>=0.5",
     "kagglehub>=0.3.13",
@@ -16,7 +17,11 @@ dependencies = [
     "numpy>=2.0.2",
     "pandas>=3.1.1",
     "pydicom>=2.4.4",
-    "vllm>=0.5.0.post1",
+    "pytorch-triton-rocm>=3.5.1 ; sys_platform == 'linux'",
+    "scikit-learn>=1.9.1",
+    "torch>=2.8",
+    "torchvision>=0.23",
+    "tqdm>=4.70.1",
 ]
 
 [project.scripts]
@@ -25,3 +30,19 @@ rsna-knee = "rsna_knee:main"
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]
 build-backend = "uv_build"
+
+# PyTorch para las GPUs AMD (ROCm 6.4) de Yuca; en otros sistemas se usa PyPI.
+[[tool.uv.index]]
+name = "pytorch-rocm"
+url = "https://download.pytorch.org/whl/rocm6.4"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-rocm", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-rocm", marker = "sys_platform == 'linux'" }]
+pytorch-triton-rocm = [{ index = "pytorch-rocm", marker = "sys_platform == 'linux'" }]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+]
