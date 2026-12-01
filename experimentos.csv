@@ -1,0 +1,10 @@
+libreta,experimento,AUC validación (4349),AUC prueba (58),IC 95 % inferior,IC 95 % superior,AUC validación (pliegue 1)
+02-validacion-y-linea-base,Pseudo-etiquetas (referencia),,0.832,0.8,0.862,
+02-validacion-y-linea-base,Solo metadatos,0.584,0.601,0.544,0.656,
+02-validacion-y-linea-base,ResNet-ImageNet + regresión logística (C=0.001),0.816,0.785,0.736,0.827,
+03-modelos,ResNet congelado,0.816,0.784,0.736,0.827,0.819
+03-modelos,RadImageNet congelado,0.838,0.814,0.777,0.848,0.843
+03-modelos,OrthoFoundation congelado,0.831,0.809,0.765,0.848,0.837
+03-modelos,RadImageNet ajuste fino,,0.874,0.839,0.905,0.893
+03-modelos,OrthoFoundation ajuste fino,,0.877,0.847,0.904,0.881
+03-modelos,Ensamble RadImageNet + OrthoFoundation,,0.894,0.862,0.922,0.902
