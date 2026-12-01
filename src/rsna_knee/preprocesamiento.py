@@ -82,7 +82,8 @@ def ajustar_lienzo(vol: np.ndarray, n: int = LIENZO) -> np.ndarray:
     return salida
 
 
-def elegir_serie(series: pd.DataFrame, carpeta_series: Path, plano: str = "Sagittal") -> pd.DataFrame:
+def elegir_serie(series: pd.DataFrame, carpeta_series: Path, plano: str = "Sagittal",
+                 todas: bool = False) -> pd.DataFrame:
     """Elige una serie por estudio del plano indicado ("Sagittal", "Coronal" o "Axial").
 
     Recibe train_series.csv o test_series.csv. Prioridad: la serie con supresión
@@ -90,6 +91,9 @@ def elegir_serie(series: pd.DataFrame, carpeta_series: Path, plano: str = "Sagit
     candidatas, se queda con la de menos cortes, lo que evita las series 3D de 120 a
     320 cortes. Solo usa las columnas del CSV y el número de archivos, así que
     funciona igual en Kaggle.
+
+    Con todas=True regresa todas las candidatas en orden de preferencia (en Kaggle sirve
+    para usar la siguiente si la primera está dañada).
     """
     candidatas = series[series["Anatomical_Plane"] == plano].copy()
     candidatas["n_cortes"] = [
@@ -100,7 +104,9 @@ def elegir_serie(series: pd.DataFrame, carpeta_series: Path, plano: str = "Sagit
         ["StudyInstanceUID", "Fat_Suppression", "n_cortes", "SeriesInstanceUID"],
         ascending=[True, False, True, True],  # el desempate por UID hace la elección reproducible
     )
-    return candidatas.drop_duplicates("StudyInstanceUID").reset_index(drop=True)
+    if not todas:
+        candidatas = candidatas.drop_duplicates("StudyInstanceUID")
+    return candidatas.reset_index(drop=True)
 
 
 def estandarizar_serie(carpeta_serie: Path) -> tuple[np.ndarray, dict]:
