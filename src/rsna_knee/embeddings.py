@@ -78,8 +78,10 @@ class Normalizar(torch.nn.Module):
         self.register_buffer("media", torch.tensor(media).view(1, 3, 1, 1))
         self.register_buffer("std", torch.tensor(std).view(1, 3, 1, 1))
 
-    def forward(self, x):  # x: (n, 1, alto, ancho)
-        return (x.repeat(1, 3, 1, 1) - self.media) / self.std
+    def forward(self, x):  # x: (n, 1, alto, ancho), o (n, 3, alto, ancho) con la entrada 2.5D
+        if x.shape[1] == 1:
+            x = x.repeat(1, 3, 1, 1)
+        return (x - self.media) / self.std
 
 
 def cargar_resnet() -> torch.nn.Module:

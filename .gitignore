@@ -104,5 +104,5 @@ Thumbs.db
 desktop.ini
 
 # ---------- Archivos de Yuca ----------
-jobs/
+jobs/logs/
 yuca/

@@ -1,0 +1,790 @@
+% documentacion.tex — Documentación del proyecto RSNA Knee Abnormality Detection
+% Sistema de diseño: Investigación UNISON (unison-investigacion.sty)
+% Compilar con:  xelatex documentacion.tex  (dos veces, para el índice)
+\documentclass[11pt,twoside,openany]{report}
+\usepackage{unison-investigacion}
+\usepackage{amsmath}
+\usepackage{needspace}
+\graphicspath{{figuras/}}
+
+% ---------------------------------------------------------------- Decisiones
+% \decision{Qué consideramos}{Por qué lo consideramos}{Qué pasó}{Qué hicimos en su lugar (vacío si se usó)}
+\newcommand{\etq}[1]{{\color{acento}\fontsize{8}{10}\selectfont\addfontfeature{LetterSpace=8}\MakeUppercase{#1}}}
+\newcommand{\decision}[4]{%
+  \par\medskip\needspace{4\baselineskip}%
+  {\bfseries #1}\par\nopagebreak
+  \etq{Por qué}\quad #2\par
+  \etq{Resultado}\quad #3\par
+  \if\relax\detokenize{#4}\relax\else\etq{En su lugar}\quad #4\par\fi}
+\newcommand{\archivo}[1]{\texttt{\small #1}}
+
+% ---------------------------------------------------------------- Fondo de página
+% El paquete dibuja las franjas de puntos y la marca de agua desde el encabezado con
+% [remember picture, overlay], que depende de posiciones guardadas en el .aux: cuando el
+% número de páginas cambia entre compilaciones (por ejemplo, al aparecer el índice),
+% algunas páginas quedan con la franja corrida o sin franja inferior. Aquí se dibuja lo
+% mismo en el fondo de cada página con eso-pic, con coordenadas absolutas y sin depender
+% del .aux. Se activa después de la portada, que no lleva fondo.
+\usepackage{eso-pic}
+\newcommand{\fondounison}{%
+  \begin{tikzpicture}[overlay]
+    \node[opacity=\unisonopacidadmarca, inner sep=0] at (0.5\paperwidth, 0.5\paperheight)
+      {\includegraphics[width=12cm]{\unisonmarcaagua}};
+    \foreach \r in {0,1,2}{%
+      \pgfmathsetmacro{\desp}{mod(\r,2)==1 ? 0.5 : 0}%
+      \foreach \c in {0,...,38}{%
+        \fill[puntos] ({(\c+\desp)*\unisonpasox}, {\paperheight-\unisonborde-\r*\unisonpasoy}) circle (\unisonradio);
+        \fill[puntos] ({(\c+\desp)*\unisonpasox}, {\unisonborde+\r*\unisonpasoy}) circle (\unisonradio);
+      }}
+  \end{tikzpicture}}
+
+\begin{document}
+\decimalpoint  % babel en español cambia el punto decimal por coma en fórmulas; el texto usa punto
+
+\portadaprograma{Licenciatura en Ciencias de la Computación · Departamento de Matemáticas}
+\portadatitulo{Detección de anomalías en resonancias magnéticas de rodilla}
+\portadasubtitulo{Documentación del proyecto para la competencia RSNA Knee Abnormality Detection de Kaggle}
+\portadacurso{Reconocimiento de Patrones · Semestre 2026-2}
+\portadaprofesor{Dr. Julio Waissman Vilanova}
+\portadaintegrante{Angel Fernando Bórquez Guerrero}{219208106}
+\portadaintegrante{Angel Alberto Amaya Soria}{223210350}
+\portadaintegrante{Javier Leonardo Miranda Sánchez}{223215039}
+\portadafecha{Hermosillo, Sonora · Diciembre 2026}
+\unisonportada
+
+% La portada cambia los márgenes con \newgeometry dentro de su entorno, y la página
+% siguiente (el índice) heredaba la altura de texto de la portada y se desbordaba sobre
+% el pie. Se vuelven a fijar los márgenes del sistema, fuera de cualquier grupo.
+\newgeometry{inner=3cm, outer=2.5cm, top=2.5cm, bottom=3cm, headsep=0.8cm, footskip=0.7cm}
+
+% Fondo de las páginas de contenido (ver arriba): se quita el del encabezado y se dibuja con eso-pic
+\renewcommand{\unisonfondo}{}
+\AddToShipoutPictureBG{\AtPageLowerLeft{\fondounison}}
+
+% Índice sin el espacio entre párrafos del cuerpo, que lo hacía desbordar hacia el pie
+\begingroup
+\setlength{\parskip}{0pt}
+\tableofcontents
+\endgroup
+
+% =====================================================================
+\chapter{Introducción}
+% =====================================================================
+
+Este documento describe el proyecto final de la materia Reconocimiento de Patrones: un sistema que detecta doce hallazgos en resonancias magnéticas de rodilla, desarrollado para la competencia \emph{RSNA Knee Abnormality Detection} de Kaggle. Recorre las cinco libretas del proyecto, explica cada una de sus secciones y documenta las decisiones que tomamos en el camino: qué consideramos, por qué, si lo usamos o no y, cuando no lo usamos, qué hicimos en su lugar.
+
+\section{La competencia}
+
+La Radiological Society of North America (RSNA) organizó en Kaggle una competencia para detectar anomalías en resonancias magnéticas (RM) de rodilla. Para cada \textbf{estudio}, es decir, una visita de un paciente al resonador, hay que estimar la probabilidad de cada uno de los 12 hallazgos de la tabla~\ref{tab:hallazgos}.
+
+\begin{table}[h]
+  \caption{Los 12 hallazgos que se predicen.}
+  \label{tab:hallazgos}
+  \centering\small
+  \begin{tabularx}{\linewidth}{lY}
+    \toprule
+    Grupo & Hallazgos \\
+    \midrule
+    Ligamentos & Lesión del ligamento cruzado anterior (ACL) y del colateral medial (MCL) \\
+    Meniscos & Lesión del menisco medial y del lateral \\
+    Osteoartritis & Compartimento medial, lateral y patelofemoral (Medial OA, Lateral OA, PF OA) \\
+    Líquido e inflamación & Derrame articular (Effusion), sinovitis y quiste de Baker \\
+    Hueso & Contusión ósea y fractura \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Datos.} El conjunto de entrenamiento tiene 4407 estudios con unas 24 mil series DICOM (secuencias en los planos sagital, coronal y axial, con y sin supresión grasa) y el reporte radiológico de cada estudio, en texto libre y en nueve idiomas. \textbf{Solo 58 estudios tienen las 12 etiquetas.} El conjunto de prueba tiene unos 1300 estudios ocultos y solo trae imágenes: no hay reportes.
+
+\paragraph{Formato.} Es una competencia de código: la predicción no se sube como archivo, sino que se genera dentro de una libreta de Kaggle con GPU, \textbf{sin internet} y en menos de 9 horas. Todo lo que el modelo necesita (código y pesos) debe subirse antes como un Dataset de Kaggle.
+
+\paragraph{Métrica.} El AUC (área bajo la curva ROC) de cada hallazgo, promediado sobre los 12.
+
+\begin{nota}[Definición]
+El AUC de un hallazgo es la probabilidad de que el modelo le dé una puntuación más alta a un estudio con el hallazgo que a uno sin él. Vale 0.5 para un modelo al azar y 1 para una separación perfecta. Como depende solo del orden de las puntuaciones, no necesita un umbral y no cambia con la prevalencia del hallazgo.
+\end{nota}
+
+La métrica tiene sentido para este problema por tres razones. Es \textbf{multietiqueta}: una rodilla suele tener varios hallazgos a la vez, así que cada uno se mide por separado. \textbf{No depende de un umbral}: mide qué tan bien se ordenan los estudios, que es lo que necesita un radiólogo para priorizar casos. Y \textbf{es robusta a la prevalencia}: la fractura aparece en el 7\,\% de los estudios, así que decir siempre “no hay fractura” daría 93\,\% de exactitud, pero un AUC de 0.5.
+
+\section{Requerimientos del proyecto}
+
+El proyecto se entrega como un repositorio público de GitHub; cuenta el último commit hasta el 5 de diciembre de 2026 (la fecha original era el 30 de noviembre). Los requerimientos del curso son:
+
+\begin{itemize}
+  \item Un \textbf{README} con nueve secciones: el problema, los datos, la validación, la línea base y la ruta de mejora, el modelo final, el resultado, qué haríamos con más tiempo, el equipo y el uso de IA, y cómo reproducirlo.
+  \item Una \textbf{validación} que imite la partición de la competencia, con una tabla que compare la puntuación en validación con la del leaderboard público en varios envíos.
+  \item Una \textbf{línea base} simple y cada mejora posterior con su puntuación, incluyendo lo que no funcionó, registradas en \archivo{experimentos.csv}.
+  \item Las \textbf{capturas del leaderboard} en la carpeta \archivo{leaderboard/}.
+  \item Los \textbf{comandos de reproducción}, desde el repositorio recién clonado hasta el archivo \archivo{submission.csv}.
+  \item La \textbf{declaración del uso de asistentes de IA}, por integrante.
+  \item Una \textbf{defensa oral} del proyecto.
+\end{itemize}
+
+\section{Organización del proyecto}
+
+El trabajo está dividido en cinco libretas de Jupyter y un paquete de Python que comparten el mismo código (tabla~\ref{tab:repositorio}). Las libretas están numeradas en el orden en que se crearon, pero se leen mejor en el orden del flujo de trabajo, que es el que sigue este documento:
+
+\begin{enumerate}
+  \item \archivo{01-exploracion.ipynb}: qué hay en los datos (capítulo~\ref{cap:01}).
+  \item \archivo{05-preprocesamiento.ipynb}: pseudo-etiquetas, estandarización de las imágenes, embeddings y clustering (capítulo~\ref{cap:05}).
+  \item \archivo{02-validacion-y-linea-base.ipynb}: cómo medimos y contra qué comparamos (capítulo~\ref{cap:02}).
+  \item \archivo{03-modelos.ipynb}: la ruta de mejora hasta el modelo final (capítulo~\ref{cap:03}).
+  \item \archivo{04-envio-final.ipynb}: la inferencia en Kaggle (capítulo~\ref{cap:04}).
+\end{enumerate}
+
+\begin{table}[h]
+  \caption{Estructura del repositorio.}
+  \label{tab:repositorio}
+  \centering\small
+  \begin{tabularx}{\linewidth}{lY}
+    \toprule
+    Ruta & Contenido \\
+    \midrule
+    \archivo{libretas/} & Las cinco libretas \\
+    \archivo{src/rsna\_knee/metadatos.py} & Extracción de los metadatos DICOM a CSV \\
+    \archivo{src/rsna\_knee/pseudo\_etiquetas.py} & Definiciones y reglas para etiquetar los reportes con un LLM \\
+    \archivo{src/rsna\_knee/preprocesamiento.py} & Selección de series, orden de los cortes y estandarización \\
+    \archivo{src/rsna\_knee/volumenes.py} & Guarda las series estandarizadas en disco \\
+    \archivo{src/rsna\_knee/embeddings.py} & Extractores preentrenados (ResNet, RadImageNet, OrthoFoundation) \\
+    \archivo{src/rsna\_knee/validacion.py} & Datos, pliegues, métrica e intervalos por bootstrap \\
+    \archivo{src/rsna\_knee/ajuste\_fino.py} & Entrenamiento de las redes (modelo base y con atención) \\
+    \archivo{src/rsna\_knee/paquete\_kaggle.py} & Arma el Dataset de Kaggle con código y pesos \\
+    \archivo{jobs/} & Trabajos de Slurm para el clúster \\
+    \archivo{datos/pseudo\_etiquetas/} & Pseudo-etiquetas de los 4407 estudios \\
+    \archivo{experimentos.csv} & Registro de todos los experimentos \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Infraestructura.} Todo se ejecutó en Yuca, el clúster de cómputo de la Universidad de Sonora, con trabajos de Slurm: los nodos de CPU para leer y estandarizar las imágenes, y GPUs AMD Instinct MI210 (64 GB, ROCm) para los extractores y el entrenamiento. Los datos de la competencia ocupan unos 378 GB.
+
+\section{Resumen del resultado}
+
+El modelo final es un ensamble de cuatro redes neuronales: dos redes preentrenadas en imágenes médicas (RadImageNet y OrthoFoundation), cada una con dos formas de ver el estudio (una entrada base de 3 series y una entrada con atención de 5 series en 2.5D). Se entrenaron con pseudo-etiquetas extraídas de los reportes por un LLM más los 58 estudios con etiquetas reales.
+
+\begin{destacado}
+Modelo final en Kaggle: AUC 0.924 en el leaderboard público y 0.913 en el privado, contra 0.785 de la línea base en los 58 estudios etiquetados.
+\end{destacado}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{ruta_mejora.pdf}
+  \caption{Ruta de mejora: AUC promedio en los 58 estudios con etiquetas reales (barras) y en el leaderboard público de Kaggle (rombos).}
+  \label{fig:ruta}
+\end{figure}
+
+% =====================================================================
+\chapter{Libreta 01: exploración de datos}
+\label{cap:01}
+% =====================================================================
+
+La libreta \archivo{01-exploracion.ipynb} describe el conjunto de datos y busca lo que debía cambiar nuestras decisiones. No es un análisis exhaustivo: se enfoca en lo que necesitaba el modelo que queríamos construir. Tiene dos partes: las resonancias y los reportes.
+
+\section{El dataset y los archivos DICOM}
+
+La libreta empieza describiendo los archivos de la competencia: \archivo{train.csv} (un estudio por fila, con su reporte y las 12 etiquetas, vacías salvo en 58 estudios), \archivo{train\_series.csv} (una fila por serie, con el plano y si es sensible a líquido o tiene supresión grasa), las carpetas de imágenes y el formato de envío. El \archivo{test.csv} público tiene solo 3 estudios de ejemplo; en la evaluación se reemplaza por los cerca de 1300 estudios ocultos.
+
+Después explica qué es un archivo DICOM: una imagen en escala de grises de 12 o 16 bits más cientos de campos de metadatos (identificadores, geometría, parámetros de adquisición, fabricante). Los datos se organizan en tres niveles: el \textbf{estudio} (una visita, la unidad que se predice), la \textbf{serie} (una secuencia con un plano y un contraste, por ejemplo sagital con supresión grasa) y la \textbf{instancia} (un corte 2D, un archivo \archivo{.dcm}).
+
+\section{Metadatos DICOM}
+
+Para explorar los datos de forma eficiente extrajimos los metadatos de todas las series a un solo CSV (\archivo{src/rsna\_knee/metadatos.py}), leyendo solo la cabecera de cada archivo y en paralelo. Con ese archivo se hicieron todas las distribuciones de la libreta sin volver a abrir los DICOM.
+
+\section{Resonancias}
+
+\paragraph{Estudios y series.} Hay 4407 estudios, como indica Kaggle. Cada uno tiene de 3 a 14 series; lo más común son 5 (2299 estudios). Solo hay tres planos (sagital, coronal y axial) y todos los estudios los tienen. Las columnas \archivo{Fluid\_Sensitive} y \archivo{Fat\_Suppression} son idénticas en las 24\,371 series.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{planos.png}
+  \caption{Un corte de cada plano de un mismo estudio (sagital, coronal y axial), como se muestra en la sección 1.3.1.1 de la libreta.}
+  \label{fig:planos}
+\end{figure}
+
+\paragraph{Cortes por serie.} El número de cortes va de 11 a 320 según la serie; las series 3D son las que tienen de 120 a 320.
+
+\paragraph{Pacientes.} El \archivo{PatientID} es distinto en los 4407 estudios: la anonimización asignó un identificador por estudio, así que no se puede saber si un paciente aparece más de una vez. El lado de la rodilla (\archivo{Laterality}) solo está en la mitad de los estudios.
+
+\paragraph{Geometría.} Hay 221 resoluciones distintas, de 256×256 a 1024×1024 píxeles, no todas cuadradas, y el tamaño físico del píxel va de 0.07 a 1.17\,mm. El grosor de los cortes y el espacio entre ellos también cambian de una serie a otra.
+
+\paragraph{Intensidad.} Cada fabricante guarda los grises en un rango distinto: 12 bits sin signo o 16 bits con signo, y \archivo{Window Center} de 5 a 64\,666. Unas 4200 series de Philips tienen \archivo{RescaleSlope} distinto de 1. Todas las series son \archivo{MONOCHROME2}.
+
+\section{Reportes}
+
+Hay un reporte por estudio, ninguno vacío, de 8 a 690 palabras. Para detectar el idioma usamos la librería \archivo{lingua}: hay nueve idiomas (inglés, español, turco, croata, griego, alemán, búlgaro, holandés y francés) y solo el 38\,\% está en inglés. Revisando los resultados encontramos que los 40 reportes clasificados como latín estaban en inglés y los 5 en bosnio estaban en croata.
+
+\paragraph{Los 58 estudios etiquetados.} Tienen las 12 etiquetas completas. No están tan desbalanceados como se esperaría en datos clínicos: cada hallazgo es positivo en el 16 a 60\,\% de ellos, lo que sugiere que los organizadores los eligieron a propósito. Casi todos tienen varios hallazgos (la mayoría de 3 a 5, algunos hasta 9) y las etiquetas forman dos grupos con sentido clínico: uno \textbf{degenerativo} (osteoartritis, meniscos y quiste de Baker) y uno \textbf{traumático} (ACL, contusión y fractura), opuestos entre sí.
+
+\section{Conclusiones del EDA}
+
+La libreta cierra con una tabla que traduce cada hallazgo de la exploración en una decisión para el preprocesamiento, la validación o el modelo. Los dos grandes retos son la \textbf{heterogeneidad} de las imágenes (fabricantes, resoluciones e intensidades) y la \textbf{escasez de etiquetas}, que obliga a aprovechar los reportes para etiquetar el resto del conjunto de entrenamiento.
+
+\section{Decisiones}
+
+\decision{Extraer los metadatos a un CSV leyendo solo la cabecera DICOM}
+{Leer las imágenes completas de 24 mil series para cada gráfica habría tomado horas; la cabecera trae todo lo que necesitaba el EDA.}
+{Se usó. El CSV de metadatos se reutilizó después para la estratificación por fabricante y el modelo de solo metadatos.}
+{}
+
+\decision{Detectar el idioma de los reportes con un LLM}
+{Era la idea inicial para saber en qué idiomas venían los reportes.}
+{No se usó: para una tarea tan simple un LLM es caro y lento.}
+{Usamos el clasificador de idioma \archivo{lingua} y corregimos a mano sus dos confusiones (latín por inglés, bosnio por croata).}
+
+\decision{Traducir los reportes al inglés con un LLM local (Qwen con vLLM) y usar sus embeddings}
+{Los reportes están en nueve idiomas y creíamos que mencionaban hallazgos que no están en las etiquetas, así que traducirlos permitiría tratarlos de forma uniforme.}
+{No se usó. En la prueba no hay reportes, así que no pueden ser una entrada del modelo; y un LLM multilingüe puede leerlos en su idioma original. Además, vLLM no funcionaba con las GPUs AMD del clúster y se quitó del entorno.}
+{Usamos los reportes solo para crear pseudo-etiquetas de los 4349 estudios sin etiqueta (capítulo~\ref{cap:05}), con un LLM que lee cada reporte en su idioma.}
+
+\decision{Redimensionar todas las imágenes a 160×160 píxeles}
+{Fue la primera propuesta para que todas las imágenes tuvieran el mismo tamaño.}
+{No se usó: estirar imágenes con distinto tamaño de píxel deforma la anatomía, y 160 píxeles pierde detalle de estructuras pequeñas como los meniscos.}
+{Remuestreamos a un tamaño de píxel fijo (0.375\,mm) y centramos en un lienzo de 512×512 sin estirar (capítulo~\ref{cap:05}); después cada red recibe el tamaño de su preentrenamiento (256 o 224 píxeles).}
+
+\decision{Usar \archivo{Fluid\_Sensitive} y \archivo{Fat\_Suppression} como variables distintas}
+{Son dos propiedades distintas de una secuencia de RM.}
+{No se usó: en estos datos son idénticas en todas las series.}
+{Usamos solo la supresión grasa para elegir y clasificar las series.}
+
+\decision{Agrupar por paciente en la validación}
+{Si un paciente tuviera varios estudios, ponerlos en pliegues distintos inflaría la validación.}
+{No se pudo: cada estudio tiene un \archivo{PatientID} distinto.}
+{Partimos por estudio, que es la unidad que evalúa Kaggle (capítulo~\ref{cap:02}).}
+
+% =====================================================================
+\chapter{Libreta 05: preprocesamiento}
+\label{cap:05}
+% =====================================================================
+
+La libreta \archivo{05-preprocesamiento.ipynb} prepara todo lo que necesitan los modelos: etiquetas para entrenar, imágenes comparables entre sí y representaciones de cada estudio. También explora, sin etiquetas, qué capta cada extractor preentrenado. Tiene cuatro secciones.
+
+\section{Pseudo-etiquetado}
+
+Solo 58 de los 4407 estudios tienen etiquetas. Para entrenar con el resto extrajimos \textbf{pseudo-etiquetas} de los reportes con Claude Opus 5.5: el modelo leyó cada reporte en su idioma original y marcó los 12 hallazgos como presentes (1) o ausentes (0), con las definiciones y reglas de \archivo{src/rsna\_knee/pseudo\_etiquetas.py}. Primero se etiquetaron los 58 estudios con etiqueta real, sin mostrarle esas etiquetas, para medir la calidad; después, los 4349 restantes, repartidos entre 40 subagentes en paralelo.
+
+La sección mide el acuerdo con las etiquetas reales (84.5\,\% de las etiquetas coinciden; como predictor, un AUC de 0.832), compara las prevalencias, las analiza por idioma del reporte y revisa las correlaciones entre hallazgos.
+
+\begin{nota}[Limitaciones de las pseudo-etiquetas]
+Las prevalencias son más bajas que en los 58 estudios reales, sobre todo en sinovitis (12\,\% contra 47\,\%), fractura, ACL y contusión. Parte de la diferencia se debe a que las etiquetas reales parecen basarse también en las imágenes, y parte a que los 58 no son una muestra representativa. Además, cada subagente resolvió a su criterio los casos límite, como un derrame “mínimo” o un hallazgo “posible”.
+\end{nota}
+
+\section{Estandarización}
+
+Las resonancias no son comparables tal como vienen: cambian el tamaño en píxeles, el tamaño físico del píxel, el número y grosor de los cortes y el rango de intensidad. Esta sección las lleva a una misma escala.
+
+\paragraph{Selección de series (2.1).} Para el modelo base elegimos una serie por plano: la que tiene supresión grasa (o la que no, si no hay otra); si hay varias, la de menos cortes, para evitar las series 3D; y si aún hay empate, por \archivo{SeriesInstanceUID}, para que la elección sea reproducible. Para el modelo con atención ampliamos la regla a \textbf{5 series fijas}: sagital, coronal y axial con supresión grasa, más sagital y coronal sin ella. Así pasamos de 3 a 4.6 series por estudio en promedio (20\,477 en total).
+
+\paragraph{Pipeline de estandarización (2.2).} Cada serie pasa por estos pasos (\archivo{src/rsna\_knee/preprocesamiento.py}):
+\begin{enumerate}
+  \item Leer y ordenar los cortes.
+  \item Aplicar \archivo{RescaleSlope} y \archivo{RescaleIntercept}, e invertir si la serie es \archivo{MONOCHROME1}.
+  \item Normalizar la intensidad de cada serie: recortar a los percentiles 1 y 99 del volumen y escalar a [0, 1].
+  \item Remuestrear en el plano a 0.375\,mm por píxel, con interpolación bilineal y \emph{antialiasing}.
+  \item Centrar en un lienzo de 512×512 (192\,mm, que cubre el 95\,\% de los campos de visión), rellenando con ceros.
+  \item Dejar el eje $z$ sin modificar.
+\end{enumerate}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{estandarizacion.png}
+  \caption{Arriba, cuatro cortes tal como vienen (típico, píxel muy fino, píxel muy grueso y no cuadrado); abajo, los mismos después de la estandarización, todos a 512×512 y 0.375\,mm por píxel.}
+  \label{fig:estandarizacion}
+\end{figure}
+
+\paragraph{Estandarización al vuelo (2.3).} Guardar los volúmenes estandarizados de los 3 planos ocupaba unos 119\,GB y al principio solo teníamos unos 10\,GB libres, así que estandarizábamos cada serie en memoria al momento de usarla (unos 0.4\,s por serie). Así, el entrenamiento y la libreta de Kaggle usan exactamente el mismo código.
+
+\paragraph{Volúmenes de las cinco series (2.4).} Cuando tuvimos disponible el espacio del proyecto en el clúster, guardamos los volúmenes en \archivo{uint8} para acelerar el ajuste fino. En los de las 5 series, los cortes se ordenan por su \textbf{posición física}: la proyección de \archivo{ImagePositionPatient} sobre la normal del plano. Comparando con \archivo{InstanceNumber} encontramos que nunca había cortes revueltos, pero el sentido estaba invertido en el 44\,\% de las series sagitales y el 68\,\% de las axiales (6 a 9\,\% de las coronales).
+
+\section{Embeddings con modelos preentrenados}
+
+Usamos tres redes preentrenadas como \textbf{extractores congelados}: convierten cada corte estandarizado en un vector (\emph{embedding}), y cada serie se resume con el promedio y el máximo de los vectores de sus cortes. El promedio describe la serie completa; el máximo conserva hallazgos que aparecen solo en algunos cortes.
+
+\begin{table}[h]
+  \caption{Extractores preentrenados.}
+  \label{tab:extractores}
+  \centering\small
+  \begin{tabularx}{\linewidth}{lYl}
+    \toprule
+    Modelo & Preentrenamiento & Arquitectura \\
+    \midrule
+    ResNet-ImageNet & Fotografías (ImageNet) & ResNet-50, 2048 por corte \\
+    RadImageNet & 1.35 millones de imágenes médicas (TC, RM y ultrasonido) con 165 diagnósticos & ResNet-50, 2048 por corte \\
+    OrthoFoundation & 1.25 millones de imágenes de rodilla (RM y radiografías), autosupervisado sobre DINOv3 & ViT-L/16, 1024 por corte \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+ResNet-ImageNet es la referencia. RadImageNet tiene la misma arquitectura, así que compararla con ResNet aísla una pregunta: ¿ayuda que la red haya visto imágenes médicas en lugar de fotografías? OrthoFoundation es un modelo base específico de rodilla: un Vision Transformer de 300 millones de parámetros que nunca vio etiquetas. Para cargarlo replicamos el paso hacia adelante de sus autores (cortes de 224×224, sin las posiciones RoPE de DINOv3, token CLS después de la normalización final).
+
+\section{Clustering}
+
+Antes de entrenar clasificadores quisimos saber qué capta cada extractor \emph{sin usar etiquetas}: si los grupos se explican por el fabricante del equipo, la red ve el contraste y el ruido de cada máquina; si se explican por los hallazgos, ve la anatomía. Comparamos K-means ($k = 8$) y HDBSCAN, con y sin PCA (50 componentes), con tres métricas: la silueta (separación de los grupos), la V de Cramér con el fabricante (queremos que sea baja) y la V de Cramér con las pseudo-etiquetas (queremos que sea alta).
+
+\begin{itemize}
+  \item La silueta es baja en todos los casos (0.05 a 0.16) y no tiene un máximo claro: los embeddings forman una nube continua, no grupos naturales.
+  \item ResNet-ImageNet se agrupa sobre todo \textbf{por fabricante} (V de Cramér de hasta 0.63). RadImageNet depende menos (0.36 a 0.44) y OrthoFoundation es el más robusto al equipo (0.24 a 0.29).
+  \item La asociación con los hallazgos es débil en los tres (0.12 a 0.18).
+  \item PCA no cambia las conclusiones (diferencias menores a 0.015). HDBSCAN encuentra pocos grupos y marca hasta la mitad de los estudios como ruido.
+  \item Algunos grupos sí tienen perfiles clínicos reconocibles: uno traumático (más ACL, MCL y contusión), uno degenerativo (osteoartritis y quiste de Baker) y uno inflamatorio (derrame y sinovitis).
+\end{itemize}
+
+La conclusión es que el clustering no separa los hallazgos por sí solo y no puede sustituir a un clasificador supervisado, pero sirve para comparar extractores.
+
+\section{Decisiones}
+
+\decision{Pseudo-etiquetas extraídas de los reportes con un LLM}
+{Con 58 estudios etiquetados no se puede entrenar una red; los 4349 reportes restantes describen los mismos hallazgos.}
+{Se usó, y es la base de todo el proyecto. Las pseudo-etiquetas tienen un AUC de 0.832 contra las etiquetas reales, pero los modelos entrenados con ellas las superan (capítulo~\ref{cap:03}).}
+{}
+
+\decision{Generar las pseudo-etiquetas con un script de la Message Batches API}
+{Escribimos \archivo{pseudo\_etiquetas.py} para mandar los reportes en lote a la API y guardar el prompt y las respuestas.}
+{No se usó para la versión final.}
+{Las pseudo-etiquetas se generaron directamente en Claude Code (Claude Opus 5.5) con 40 subagentes en paralelo, con las mismas definiciones y reglas del script.}
+
+\decision{Pseudo-etiquetas binarias (0 o 1)}
+{Es lo más simple y coincide con el formato de las etiquetas reales.}
+{Se usó, aunque pierde la incertidumbre de frases como “posible desgarro” o “derrame mínimo”. Para reducir el efecto del ruido usamos \emph{label smoothing} al entrenar.}
+{Pedir una probabilidad por hallazgo (etiquetas suaves) quedó como trabajo futuro.}
+
+\decision{Una serie por plano, la de menos cortes y con supresión grasa}
+{Las redes necesitan una entrada de tamaño fijo y las series 3D (hasta 320 cortes) eran muy caras de procesar; la supresión grasa resalta el líquido, el edema y las contusiones.}
+{Se usó en el modelo base.}
+{}
+
+\decision{Cinco series fijas por estudio}
+{Con una serie por plano descartábamos casi dos series por estudio, y las series sin supresión grasa muestran mejor la anatomía fina (meniscos, ACL, líneas de fractura).}
+{Se usó en el modelo con atención. La axial sin supresión grasa se dejó fuera porque solo el 19\,\% de los estudios la tiene.}
+{}
+
+\decision{Estirar las imágenes al tamaño de la red}
+{Es lo más común en visión por computadora.}
+{No se usó: con tamaños de píxel de 0.07 a 1.17\,mm, la misma estructura tendría tamaños muy distintos de una imagen a otra.}
+{Fijamos el tamaño del píxel (0.375\,mm) y rellenamos un lienzo de 512×512 sin deformar la anatomía.}
+
+\decision{Guardar los volúmenes estandarizados en disco}
+{Evita repetir la lectura y la estandarización en cada época.}
+{Al principio no se pudo por la cuota de almacenamiento.}
+{Estandarizamos al vuelo para los embeddings. Cuando obtuvimos el espacio del proyecto, sí guardamos los volúmenes para el ajuste fino.}
+
+\decision{Ordenar los cortes por \archivo{InstanceNumber}}
+{Es el orden que trae cada archivo y basta cuando la serie se resume con promedio y máximo, que no dependen del orden.}
+{Se usó en el modelo base, pero no sirve para el modelo con atención.}
+{Ordenamos por la posición física del corte, para que los cortes vecinos de la entrada 2.5D sean vecinos de verdad y la ventana 1 esté siempre en el mismo extremo del volumen.}
+
+\decision{Otros modelos preentrenados de rodilla (OrthoDiffusion, KneePreM, MRNet)}
+{Investigamos modelos específicos de rodilla como alternativa a RadImageNet y OrthoFoundation.}
+{No se usaron, por disponibilidad de los pesos, licencia o tipo de entrada.}
+{Comparamos ResNet-ImageNet, RadImageNet y OrthoFoundation, que tenían pesos oficiales y código para cargarlos.}
+
+\decision{Fuzzy C-Means para que un estudio perteneciera a varios grupos}
+{El problema es multietiqueta y queríamos que el clustering lo reflejara.}
+{No se usó: sus pertenencias suman 1, así que reparten un estudio entre grupos en lugar de indicar varias etiquetas a la vez, y en dimensiones altas tiende a colapsar.}
+{Comparamos K-means y HDBSCAN y tratamos el carácter multietiqueta con el perfil de prevalencia de los 12 hallazgos en cada grupo.}
+
+\decision{Usar el clustering como parte del modelo}
+{Si los grupos correspondieran a hallazgos, podrían servir como característica o como etiqueta.}
+{No se usó: los grupos se asocian poco con los hallazgos y mucho con el fabricante.}
+{Lo usamos para decidir dos cosas: estratificar la validación por fabricante y no descartar los extractores médicos aunque ResNet fuera más barato.}
+
+% =====================================================================
+\chapter{Libreta 02: validación y línea base}
+\label{cap:02}
+% =====================================================================
+
+La libreta \archivo{02-validacion-y-linea-base.ipynb} define cómo medimos los modelos y construye la línea base contra la que se compara todo lo demás. Sus funciones están en \archivo{src/rsna\_knee/validacion.py}, para que las libretas y el entrenamiento usen exactamente la misma partición.
+
+\section{Métrica}
+
+Usamos la métrica de la competencia: el AUC de cada hallazgo, promediado sobre los 12. Como los 58 estudios de prueba son pocos, reportamos su AUC con un intervalo de confianza del 95\,\% por \emph{bootstrap}: se remuestrean los 58 estudios con reemplazo 2000 veces y se toman los percentiles 2.5 y 97.5. Para comparar dos modelos usamos un \emph{bootstrap pareado}, que remuestrea los mismos estudios para los dos y calcula la diferencia.
+
+\section{Partición de los datos}
+
+\begin{table}[h]
+  \caption{Los dos conjuntos de datos y su uso.}
+  \label{tab:particion}
+  \centering\small
+  \begin{tabularx}{\linewidth}{lrY}
+    \toprule
+    Conjunto & Estudios & Uso \\
+    \midrule
+    Pseudo-etiquetas & 4349 & Entrenar y elegir hiperparámetros con validación cruzada de 5 pliegues estratificada por fabricante \\
+    Etiquetas reales & 58 & Solo prueba: nunca se entrena ni se elige nada con ellos \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+La partición imita a la competencia porque el conjunto oculto son estudios nuevos con etiquetas de radiólogos y el modelo solo ve las imágenes; los 58 son lo más parecido. Los pliegues se estratifican por fabricante para que cada uno tenga la misma mezcla de equipos, porque el fabricante cambia mucho los embeddings (capítulo~\ref{cap:05}).
+
+Los cinco pliegues tienen prevalencias muy parecidas entre sí, pero los 58 estudios reales están \textbf{enriquecidos}: ACL aparece en el 41\,\% de ellos contra 16\,\% en las pseudo-etiquetas, sinovitis 47\,\% contra 12\,\% y fractura 31\,\% contra 7\,\%. El AUC no depende de la prevalencia, pero esto indica que validación y prueba no tienen por qué coincidir.
+
+\section{Referencias y línea base}
+
+Entrenamos un clasificador binario por hallazgo. En validación cruzada, cada estudio recibe la predicción del modelo que no lo vio al entrenar; para la prueba, se entrena con los 4349 estudios y se predicen los 58.
+
+\paragraph{Referencia: las pseudo-etiquetas.} Usadas como predicción, obtienen un AUC de 0.832 [0.80, 0.86] en los 58. Es lo que sabe el “maestro” del que aprende el modelo.
+
+\paragraph{Referencia: solo metadatos.} Una regresión logística con fabricante, sexo e intensidad del campo magnético obtiene 0.584 en validación y 0.601 en los 58: apenas mejor que el azar. Es el piso que un modelo de imágenes debe superar con claridad; si no, estaría aprendiendo el hospital y no la rodilla.
+
+\paragraph{Línea base: ResNet-ImageNet y regresión logística.} Cada estudio se representa con los embeddings de ResNet-50 de sus tres planos (promedio y máximo de los cortes, más un indicador de supresión grasa): 12\,291 columnas. Usamos regresión logística con \archivo{StandardScaler}, regularización L2 y \archivo{class\_weight="balanced"}. El parámetro de regularización $C$ se eligió solo con la validación cruzada: $C = 0.001$ da 0.816; con $C = 0.01$ baja a 0.803 por sobreajuste.
+
+\section{Resumen}
+
+\begin{table}[h]
+  \caption{Referencias y línea base.}
+  \label{tab:lineabase}
+  \centering\small
+  \begin{tabularx}{\linewidth}{Yccc}
+    \toprule
+    Modelo & Validación (5 pliegues) & Prueba (58) & IC 95\,\% \\
+    \midrule
+    Pseudo-etiquetas (referencia) & — & 0.832 & 0.80–0.86 \\
+    Solo metadatos & 0.584 & 0.601 & 0.54–0.66 \\
+    \filasombra
+    ResNet-ImageNet + regresión logística & 0.816 & 0.785 & 0.74–0.83 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+La línea base funciona mejor en hallazgos grandes y visibles (quiste de Baker 0.94, osteoartritis medial 0.92, derrame 0.87) y peor en estructuras pequeñas o cambios sutiles (MCL, meniscos y sinovitis, alrededor de 0.70). Los resultados se guardan en \archivo{experimentos.csv}, que comparten todas las libretas.
+
+\section{Decisiones}
+
+\decision{Validación cruzada sobre las pseudo-etiquetas y los 58 reales solo como prueba}
+{Elegir hiperparámetros con los 58 los haría dejar de ser una estimación honesta, y son demasiado pocos para elegir con ellos.}
+{Se usó en todo el proyecto. Al final, la validación ordenó los envíos igual que Kaggle, y los 58 no (capítulo~\ref{cap:03}).}
+{}
+
+\decision{Estratificar los pliegues por fabricante}
+{El fabricante cambia mucho los embeddings; un pliegue con otra mezcla de equipos daría una validación sesgada.}
+{Se usó.}
+{}
+
+\decision{\archivo{GroupKFold} por paciente}
+{Evita que estudios del mismo paciente queden en entrenamiento y validación.}
+{No se pudo usar: el \archivo{PatientID} es distinto en todos los estudios.}
+{Partimos por estudio.}
+
+\decision{Intervalos de confianza por bootstrap}
+{Con 58 estudios, el AUC varía mucho: diferencias menores a unas 0.05 entre modelos pueden ser ruido.}
+{Se usó, junto con el bootstrap pareado para comparar modelos. Así decidimos qué mejoras eran significativas.}
+{}
+
+\decision{Descartar ResNet-ImageNet como línea base por depender del fabricante}
+{En el clustering, ResNet se agrupaba sobre todo por fabricante.}
+{No se descartó: un clasificador supervisado sí encuentra información clínica en sus embeddings (0.785 contra 0.601 de los metadatos).}
+{La mantuvimos como línea base, por ser el modelo más simple razonable con imágenes.}
+
+% =====================================================================
+\chapter{Libreta 03: modelos}
+\label{cap:03}
+% =====================================================================
+
+La libreta \archivo{03-modelos.ipynb} recorre la ruta de mejora desde la línea base hasta el modelo final. El entrenamiento de las redes se hace fuera de la libreta, con \archivo{src/rsna\_knee/ajuste\_fino.py} en las GPUs del clúster; la libreta carga sus historiales y predicciones, los compara y registra los resultados.
+
+\section{Extractor congelado}
+
+El primer paso repite el esquema de la línea base con los embeddings de RadImageNet y OrthoFoundation (\emph{linear probing}: la red queda congelada y solo se entrena la regresión logística). Para los tres extractores el mejor valor es $C = 0.001$.
+
+RadImageNet obtiene 0.838 en validación y 0.814 en los 58, y OrthoFoundation 0.831 y 0.809. Mejoran a ResNet en validación, pero en los 58 la diferencia (+0.029 para RadImageNet) no es significativa. Por hallazgo, los modelos médicos ganan sobre todo en ligamentos y meniscos, donde ResNet era más débil.
+
+\section{Ajuste fino}
+
+Ahora los pesos de la red también se entrenan con las pseudo-etiquetas. La arquitectura del \textbf{modelo base} es:
+\begin{enumerate}
+  \item Por estudio, 3 series (una por plano) y 16 cortes por serie, repartidos a lo largo del volumen.
+  \item Cada corte pasa por la red preentrenada y sale como un vector.
+  \item Por plano, se calcula el promedio y el máximo de los 16 vectores.
+  \item Una capa lineal convierte la concatenación de los 3 planos en los 12 hallazgos.
+\end{enumerate}
+
+RadImageNet se entrena completa a 256×256; de OrthoFoundation solo se entrenan los últimos 6 de sus 24 bloques, a 224×224. La pérdida es entropía cruzada binaria con \archivo{pos\_weight} (de 1 a 10, para que los hallazgos raros pesen más) y \emph{label smoothing} de 0.05 (para no creer ciegamente en pseudo-etiquetas ruidosas). El optimizador es AdamW con calentamiento y decaimiento coseno. Por costo, las redes se validan solo en el pliegue 1 (870 estudios).
+
+\begin{table}[h]
+  \caption{Extractor congelado contra ajuste fino (AUC en los 58).}
+  \label{tab:ajustefino}
+  \centering\small
+  \begin{tabularx}{\linewidth}{Yccc}
+    \toprule
+    Modelo & Validación & Prueba (58) & Dif. contra la línea base \\
+    \midrule
+    ResNet congelado (línea base) & 0.819 & 0.784 & — \\
+    RadImageNet congelado & 0.843 & 0.814 & +0.029 (no significativa) \\
+    \filasombra
+    RadImageNet con ajuste fino & 0.893 & 0.874 & +0.090 [+0.057, +0.123] \\
+    \filasombra
+    OrthoFoundation con ajuste fino & 0.881 & 0.877 & +0.092 [+0.060, +0.126] \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+El ajuste fino es \textbf{la mejora más grande del proyecto}. Mejora casi todos los hallazgos, sobre todo los que el extractor congelado veía peor: el menisco medial pasa de 0.77 a 0.93 y la fractura de 0.70 a 0.93 en OrthoFoundation. Los dos modelos superan a las propias pseudo-etiquetas (0.832): la red aprende de un maestro ruidoso, pero al ver miles de ejemplos promedia sus errores. RadImageNet y OrthoFoundation quedan empatados (−0.002 [−0.023, +0.020]), con fortalezas distintas.
+
+\paragraph{¿Ayuda más resolución?} Entrenamos RadImageNet a 512×512, con lote de 4 por memoria. Fue peor: 0.879 en validación y −0.025 en los 58, y casi 4 veces más lento por época.
+
+\section{Ensamble}
+
+Como RadImageNet y OrthoFoundation empatan pero se equivocan en estudios distintos, promediamos sus probabilidades. Probamos pesos de 0 a 1 con el pliegue 1: la curva es casi plana entre 0.4 y 0.7, así que elegimos el promedio simple (0.5). La correlación entre las predicciones de los dos modelos es 0.81: se parecen, pero no son iguales.
+
+El ensamble obtiene 0.902 en validación y 0.894 [0.862, 0.922] en los 58: supera a RadImageNet por +0.020 [+0.007, +0.032] y a OrthoFoundation por +0.017 [+0.004, +0.031]. Fue nuestro primer envío a Kaggle (0.918 público).
+
+\section{Modelo con atención}
+
+Revisando soluciones públicas de otros equipos encontramos tres ideas que atacaban limitaciones del modelo base, y las aplicamos juntas:
+\begin{enumerate}
+  \item \textbf{Cinco series por estudio} en lugar de tres: plano por supresión grasa.
+  \item \textbf{Entrada 2.5D y más cortes}: cada imagen lleva 3 cortes vecinos como sus 3 canales, y se toman 16 ventanas por serie (48 cortes reales), ordenados por posición física.
+  \item \textbf{Atención por hallazgo}: en lugar de promedio y máximo, el modelo aprende un peso por ventana para cada hallazgo, normalizado con \emph{softmax} sobre las ventanas de las series presentes. Las series que faltan se enmascaran.
+\end{enumerate}
+
+\begin{nota}[Atención por hallazgo]
+Para cada ventana $i$ con vector $\mathbf{x}_i$ y cada hallazgo $h$, el modelo calcula un puntaje $s_{ih}$ y los pesos $a_{ih} = \exp(s_{ih}) / \sum_j \exp(s_{jh})$. El resumen del estudio para el hallazgo $h$ es $\sum_i a_{ih}\,\mathbf{x}_i$: cada hallazgo mira las ventanas que más le sirven.
+\end{nota}
+
+Lo demás (redes, pérdida, optimizador, épocas y pliegue de validación) es igual que en el modelo base, para que la comparación mida solo el efecto de los cambios.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{curvas_atencion.pdf}
+  \caption{AUC por época del modelo base (punteado) y con atención (continuo) en la validación y en los 58.}
+  \label{fig:curvas}
+\end{figure}
+
+\begin{table}[h]
+  \caption{Modelo base, modelo con atención y sus ensambles. Las diferencias son contra el ensamble base, con bootstrap pareado.}
+  \label{tab:atencion}
+  \centering\small
+  \begin{tabularx}{\linewidth}{Ycccc}
+    \toprule
+    Modelo & Validación & Prueba (58) & Dif. validación & Dif. prueba \\
+    \midrule
+    Ensamble base (2 redes) & 0.902 & 0.894 & — & — \\
+    Ensamble con atención (2 redes) & 0.897 & 0.904 & −0.005 [−0.010, −0.000] & +0.011 [−0.008, +0.031] \\
+    \filasombra
+    Base + atención (4 redes) & 0.907 & 0.905 & +0.005 [+0.002, +0.007] & +0.011 [+0.001, +0.024] \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Solo, el modelo con atención \textbf{no es mejor}: en validación queda apenas abajo y en los 58 la mejora no es significativa. Combinado con el modelo base sí mejora: el ensamble de 4 redes es la única configuración en la que los dos intervalos excluyen el cero. El modelo con atención ve el estudio de otra forma, se equivoca en estudios distintos y complementa al base. Por hallazgo, las mayores ganancias del ensamble de 4 redes están en la osteoartritis lateral (+0.040), el menisco lateral (+0.026), el derrame y la fractura.
+
+\paragraph{¿A qué mira el modelo?} La atención no se reparte por igual (figura~\ref{fig:atencionseries}). Los meniscos se concentran en la serie sagital con supresión grasa, el MCL en las coronales y el quiste de Baker en la axial o la coronal, en muchos casos las mismas series que usaría un radiólogo. Dentro de la serie sagital (figura~\ref{fig:atencioncortes}), los meniscos tienen dos picos, uno hacia cada extremo, donde están los compartimentos medial y lateral; el ACL de RadImageNet tiene un solo pico en el centro, donde está la escotadura intercondílea. El modelo aprendió dónde está cada estructura con solo una etiqueta por estudio.
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=0.9\linewidth]{atencion_series.pdf}
+  \caption{Fracción de la atención que recibe cada serie para cada hallazgo, en los 870 estudios del pliegue 1.}
+  \label{fig:atencionseries}
+  \vspace{1em}
+  \includegraphics[width=\linewidth]{atencion_cortes.pdf}
+  \caption{Atención a lo largo de la serie sagital con supresión grasa. La línea punteada es la atención uniforme (1/16).}
+  \label{fig:atencioncortes}
+\end{figure}
+
+\section{Modelo final}
+
+El modelo final es el \textbf{ensamble de 4 redes}: RadImageNet y OrthoFoundation, cada una con la entrada base y con la entrada con atención. Para el envío, cada red se reentrena desde cero con las mismas épocas e hiperparámetros, pero con los 4349 estudios y agregando los 58 con etiquetas reales repetidos 5 veces y sin \emph{label smoothing}. Reentrenadas sin los 58, la conclusión se mantiene: el ensamble de 4 redes saca 0.902 en los 58 contra 0.891 del base (+0.012 [+0.001, +0.023]).
+
+\begin{table}[h]
+  \caption{Configuración del modelo final.}
+  \label{tab:final}
+  \centering\small
+  \begin{tabularx}{\linewidth}{lYY}
+    \toprule
+    & RadImageNet & OrthoFoundation \\
+    \midrule
+    Red & ResNet-50, toda entrenable, 256×256 & ViT-L/16, últimos 6 de 24 bloques, 224×224 \\
+    Épocas / lote & 12 / 8 estudios & 10 / 8 estudios \\
+    Tasa de aprendizaje & $10^{-4}$ (cabeza ×10) & $5\times10^{-5}$ (cabeza ×10) \\
+    Entrenamiento (1 MI210), base / atención & 55 min / 1 h 35 min & 1 h 40 min / 2 h 45 min \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Envíos a Kaggle}
+
+Antes de ver resultados fijamos una regla: un envío reemplaza al anterior solo si mejora el AUC público, y ante un empate gana el más simple.
+
+\begin{table}[h]
+  \caption{Envíos a Kaggle.}
+  \label{tab:envios}
+  \centering\small
+  \begin{tabularx}{\linewidth}{Yccc}
+    \toprule
+    Envío & Redes & Público & Privado \\
+    \midrule
+    Ensamble base & 2 & 0.918 & 0.905 \\
+    Ensamble base, sin y con los 58 & 4 & 0.921 & 0.909 \\
+    Solo con atención, con los 58 & 2 & 0.915 & 0.904 \\
+    \filasombra
+    Base + atención, con los 58 (final) & 4 & 0.924 & 0.913 \\
+    Base + atención, sin y con los 58 & 8 & 0.926 & 0.914 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Los resultados coinciden con la validación: la atención sola queda por debajo del ensamble base y la combinación base + atención por encima. Agregar los 58 ayuda un poco (+0.003). El ensamble de 8 redes queda solo 0.002 arriba, del tamaño del ruido, así que elegimos el de 4 redes: tarda la mitad en inferencia y cada red aporta una arquitectura o una entrada distinta. Kaggle da números más altos que la validación (unos +0.017), porque la validación se mide contra pseudo-etiquetas con errores y los modelos enviados se entrenaron con más estudios.
+
+\section{Decisiones}
+
+\decision{Validar las redes solo en el pliegue 1}
+{Cada red tarda de una a tres horas en entrenar; los cinco pliegues multiplicarían ese tiempo por cinco.}
+{Se usó. La validación de 870 estudios bastó para ordenar los modelos igual que Kaggle.}
+{}
+
+\decision{Entrenar solo los últimos 6 bloques de OrthoFoundation}
+{Es una red de 300 millones de parámetros; entrenarla completa cuesta más memoria y tiempo y arriesga perder lo aprendido en el preentrenamiento con pseudo-etiquetas ruidosas.}
+{Se usó. Con 6 bloques empató con RadImageNet completa.}
+{}
+
+\decision{\emph{Label smoothing} y \archivo{pos\_weight} en la pérdida}
+{Las pseudo-etiquetas tienen errores y los hallazgos tienen prevalencias de 7 a 51\,\%.}
+{Se usaron. Con los 58 reales se quitó el \emph{label smoothing}, porque esas etiquetas no tienen ese ruido.}
+{}
+
+\decision{Subir la resolución a 512×512}
+{RadImageNet es convolucional y acepta los cortes a su tamaño original; más detalle podría ayudar en estructuras pequeñas.}
+{No se usó: fue peor (−0.025 en los 58) y casi 4 veces más lento.}
+{Nos quedamos con 256×256 y no probamos OrthoFoundation a 512.}
+
+\decision{Ajustar el peso del ensamble (0.6 en validación)}
+{El máximo de la curva de pesos estaba en 0.6.}
+{No se usó: la diferencia con 0.5 era de 0.0004, y ajustar el peso a un pliegue de pseudo-etiquetas sería sobreajustarlo.}
+{Usamos el promedio simple.}
+
+\decision{Reentrenar con todos los estudios para el envío}
+{Con las épocas ya fijadas por la validación, más datos casi siempre ayudan.}
+{Se usó, con las mismas épocas e hiperparámetros.}
+{}
+
+\decision{Agregar los 58 estudios reales al entrenamiento}
+{Son las únicas etiquetas sin el ruido de los reportes.}
+{Se usó, repetidos 5 veces. Como una red entrenada con ellos ya no se puede validar con ellos, la decisión se tomó con el leaderboard público (+0.003).}
+{}
+
+\decision{Reemplazar el modelo base por el modelo con atención}
+{Era la intención original de aplicar las ideas de otros equipos.}
+{No se usó: solo no supera al modelo base (0.915 contra 0.918 en Kaggle).}
+{Lo usamos como complemento: el ensamble base + atención es el modelo final.}
+
+\decision{Ensamble de 8 redes}
+{Fue el mejor AUC público (0.926).}
+{No se usó como final: la diferencia con el de 4 redes (0.002) es del tamaño del ruido.}
+{Elegimos el ensamble de 4 redes con los 58, más simple y la mitad de rápido. Los dos quedaron marcados como envíos finales en Kaggle.}
+
+\decision{Separar el efecto de cada cambio del modelo con atención}
+{Le hicimos tres cambios a la vez (5 series, 2.5D y atención), así que no sabemos cuál aporta la mejora.}
+{No se hizo, por el tiempo antes de la entrega.}
+{Lo dejamos como trabajo futuro: entrenar el modelo base con 5 series y 2.5D, pero resumiendo con promedio y máximo.}
+
+% =====================================================================
+\chapter{Libreta 04: envío final}
+\label{cap:04}
+% =====================================================================
+
+La libreta \archivo{04-envio-final.ipynb} es la que corre en Kaggle: lee los estudios de prueba, los procesa igual que en el entrenamiento, los pasa por todas las redes del paquete y escribe \archivo{submission.csv}. La misma libreta corre en el clúster sobre los 58 estudios etiquetados para verificar el paquete antes de subirlo.
+
+\section{Configuración}
+
+Detecta si corre en Kaggle o en el clúster y localiza los datos de la competencia y el paquete del modelo. El paquete se encuentra buscando el archivo \archivo{rsna\_knee\_paquete.txt}, que lista las redes del ensamble, así que la libreta no depende del nombre que Kaggle le dé al Dataset. Del nombre de cada red deduce su arquitectura (base o con atención) y qué entradas necesita.
+
+\section{Selección de series}
+
+Aplica las mismas reglas del entrenamiento: una serie por plano para el modelo base y las 5 series fijas para el modelo con atención. Si a un estudio le falta una serie, usa respaldos (por ejemplo, la serie sin supresión grasa del mismo plano) o la marca como ausente.
+
+\section{Lectura de los estudios}
+
+Lee y estandariza cada serie con el mismo código del entrenamiento (\archivo{preprocesamiento.py}). Cada serie se estandariza una sola vez y se guarda en memoria con su orden por posición, porque varias redes y entradas la usan.
+
+\section{Modelos}
+
+Construye cada red sin pesos preentrenados (no hay internet) y carga los pesos del paquete en modo estricto: si falta o sobra un parámetro, la libreta falla en lugar de predecir con una red mal cargada.
+
+\section{Predicción}
+
+Pasa cada estudio por todas las redes en precisión de 16 bits y promedia sus probabilidades.
+
+\section{Archivo de envío}
+
+Escribe \archivo{submission.csv} y comprueba su formato: un renglón por estudio de prueba, las 12 columnas de la competencia y probabilidades entre 0 y 1.
+
+\section{Verificación en el clúster}
+
+Fuera de Kaggle, la libreta predice los 58 estudios etiquetados y compara el AUC con el obtenido al entrenar. Con el paquete del primer envío reprodujo los mismos valores (0.877 y 0.879), lo que confirma que el preprocesamiento y la carga de pesos son idénticos a los del entrenamiento.
+
+\section{Decisiones}
+
+\decision{Subir el código y los pesos como un Dataset de Kaggle}
+{La libreta corre sin internet: no puede instalar paquetes ni descargar pesos.}
+{Se usó. \archivo{paquete\_kaggle.py} arma el Dataset con nuestro código, el código de DINOv3 y los pesos de cada red.}
+{}
+
+\decision{Pesos en precisión de 16 bits}
+{Reduce el paquete a la mitad y la GPU T4 de Kaggle es más rápida en esa precisión.}
+{Se usó. Comprobamos que las predicciones en 16 bits coinciden con las de 32 bits.}
+{}
+
+\decision{Encontrar el paquete por el nombre de un archivo y no por la ruta del Dataset}
+{Kaggle monta cada Dataset en una ruta que depende de su nombre y versión.}
+{Se usó: la libreta busca \archivo{rsna\_knee\_paquete.txt}. Así, probar otro ensamble solo requiere cambiar el Dataset, sin tocar la libreta.}
+{}
+
+\decision{Una libreta distinta por cada combinación de redes}
+{Probamos ensambles de 2, 4 y 8 redes.}
+{No se usó.}
+{Una sola libreta lee la lista de redes del paquete y deduce la arquitectura de cada una.}
+
+\decision{Reutilizar el código de estandarización del entrenamiento}
+{Cualquier diferencia entre cómo se procesan las imágenes al entrenar y al predecir degrada el modelo sin dar error.}
+{Se usó: el mismo módulo se copia en el paquete, y la verificación con los 58 lo comprueba.}
+{}
+
+% =====================================================================
+\capitulosinnumero{Conclusiones}
+% =====================================================================
+
+El proyecto partió de un problema con muy pocas etiquetas: 58 estudios etiquetados para 12 hallazgos en imágenes muy heterogéneas. Las decisiones que más pesaron en el resultado fueron:
+
+\begin{itemize}
+  \item \textbf{Convertir los reportes en etiquetas.} Las pseudo-etiquetas extraídas con un LLM permitieron entrenar con 4349 estudios, y los modelos terminaron superando a las propias pseudo-etiquetas (0.832).
+  \item \textbf{El ajuste fino de redes preentrenadas en imágenes médicas}, que subió el AUC de 0.785 a 0.875: la mejora más grande del proyecto.
+  \item \textbf{Ensambles de modelos distintos.} Promediar arquitecturas (CNN y ViT) y entradas (base y con atención) distintas ayudó; promediar copias de los mismos modelos casi no.
+  \item \textbf{Una validación honesta.} Elegir todo con la validación, no con los 58 ni con el leaderboard, hizo que nuestras decisiones se sostuvieran en Kaggle.
+\end{itemize}
+
+El modelo final obtuvo 0.924 en el leaderboard público y 0.913 en el privado.
+
+\paragraph{Qué haríamos con más tiempo.} Pedir al LLM etiquetas suaves (una probabilidad por hallazgo); repetir el etiquetado con más razonamiento y medirlo contra los 58 antes de entrenar; etiquetas multimodales, con un LLM que lea el reporte y vea cortes de la resonancia, lo que ayudaría sobre todo en sinovitis; orientar todas las rodillas igual, reflejando las izquierdas, para que el lado medial quede siempre en la misma posición; y separar el efecto de cada cambio del modelo con atención con un estudio de ablación.
+
+% =====================================================================
+\capitulosinnumero{Uso de inteligencia artificial}
+% =====================================================================
+
+El detalle por integrante está en la sección 8 del README del repositorio. En resumen:
+
+\begin{itemize}
+  \item \textbf{Como parte del método.} Las pseudo-etiquetas de los 4407 reportes se generaron con Claude Opus 5.5 (capítulo~\ref{cap:05}).
+  \item \textbf{Como asistente.} Usamos Claude Code (Claude Opus 5.5) para resolver dudas sobre los datos DICOM, los métodos de clustering y los modelos preentrenados; para escribir y probar módulos de código (extracción de metadatos, estandarización, embeddings, validación, ajuste fino y el paquete de Kaggle); para el código y la interpretación de celdas de las libretas; para revisar soluciones públicas de otros equipos; y para lanzar los trabajos en el clúster.
+  \item \textbf{Este documento.} Angel Fernando Bórquez Guerrero usó Claude Code (Claude Opus 5.5) para redactar un borrador de esta documentación a partir de las libretas, el README y los resultados, con el sistema de diseño que proporcionó el equipo.
+\end{itemize}
+
+% =====================================================================
+\capitulosinnumero{Referencias}
+% =====================================================================
+
+\begin{itemize}
+  \setlength{\itemsep}{2pt}
+  \item Campello, R. J. G. B., Moulavi, D. y Sander, J. (2013). Density-based clustering based on hierarchical density estimates. \emph{PAKDD 2013}.
+  \item Deng, J. et al. (2009). ImageNet: A large-scale hierarchical image database. \emph{CVPR 2009}.
+  \item He, K., Zhang, X., Ren, S. y Sun, J. (2016). Deep residual learning for image recognition. \emph{CVPR 2016}.
+  \item Kaggle y RSNA (2026). \emph{RSNA Knee Abnormality Detection}. \url{https://www.kaggle.com/competitions/rsna-knee-abnormality-detection}.
+  \item Loshchilov, I. y Hutter, F. (2019). Decoupled weight decay regularization. \emph{ICLR 2019}.
+  \item Mei, X. et al. (2022). RadImageNet: An open radiologic deep learning research dataset for effective transfer learning. \emph{Radiology: Artificial Intelligence}, 4(5).
+  \item Siméoni, O. et al. (2025). DINOv3. \emph{arXiv:2508.10104}.
+  \item Szegedy, C. et al. (2016). Rethinking the Inception architecture for computer vision. \emph{CVPR 2016}.
+  \item Winkler, R., Klawonn, F. y Kruse, R. (2011). Fuzzy C-Means in high dimensional spaces. \emph{International Journal of Fuzzy System Applications}, 1(1).
+  \item Yu et al. (2026). OrthoFoundation: modelo base para imágenes de rodilla (pesos y código publicados por los autores).
+  \item Soluciones públicas de la competencia consultadas: \url{https://github.com/mamounyosef/knee-abnormality-detection} y \url{https://github.com/HazyViper/rsna-knee-2026-solution}.
+\end{itemize}
+
+\end{document}

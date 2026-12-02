@@ -1,10 +1,19 @@
-libreta,experimento,AUC validación (4349),AUC prueba (58),IC 95 % inferior,IC 95 % superior,AUC validación (pliegue 1)
-02-validacion-y-linea-base,Pseudo-etiquetas (referencia),,0.832,0.8,0.862,
-02-validacion-y-linea-base,Solo metadatos,0.584,0.601,0.544,0.656,
-02-validacion-y-linea-base,ResNet-ImageNet + regresión logística (C=0.001),0.816,0.785,0.736,0.827,
-03-modelos,ResNet congelado,0.816,0.784,0.736,0.827,0.819
-03-modelos,RadImageNet congelado,0.838,0.814,0.777,0.848,0.843
-03-modelos,OrthoFoundation congelado,0.831,0.809,0.765,0.848,0.837
-03-modelos,RadImageNet ajuste fino,,0.874,0.839,0.905,0.893
-03-modelos,OrthoFoundation ajuste fino,,0.877,0.847,0.904,0.881
-03-modelos,Ensamble RadImageNet + OrthoFoundation,,0.894,0.862,0.922,0.902
+libreta,experimento,AUC validación (4349),AUC prueba (58),IC 95 % inferior,IC 95 % superior,AUC validación (pliegue 1),Kaggle público,Kaggle privado
+02-validacion-y-linea-base,Pseudo-etiquetas (referencia),,0.832,0.8,0.862,,,
+02-validacion-y-linea-base,Solo metadatos,0.584,0.601,0.544,0.656,,,
+02-validacion-y-linea-base,ResNet-ImageNet + regresión logística (C=0.001),0.816,0.785,0.736,0.827,,,
+03-modelos,ResNet congelado,0.816,0.784,0.736,0.827,0.819,,
+03-modelos,RadImageNet congelado,0.838,0.814,0.777,0.848,0.843,,
+03-modelos,OrthoFoundation congelado,0.831,0.809,0.765,0.848,0.837,,
+03-modelos,RadImageNet ajuste fino,,0.874,0.839,0.905,0.893,,
+03-modelos,OrthoFoundation ajuste fino,,0.877,0.847,0.904,0.881,,
+03-modelos,Ensamble RadImageNet + OrthoFoundation,,0.894,0.862,0.922,0.902,,
+03-modelos,RadImageNet con atención,,0.904,0.874,0.932,0.883,,
+03-modelos,OrthoFoundation con atención,,0.867,0.832,0.9,0.879,,
+03-modelos,Ensamble con atención,,0.904,0.876,0.93,0.897,,
+03-modelos,Ensamble base + atención (4 redes),,0.905,0.876,0.931,0.907,,
+03-modelos,Kaggle: Ensamble base,,,,,,0.918,0.905
+03-modelos,"Kaggle: Ensamble base, sin y con los 58",,,,,,0.921,0.909
+03-modelos,Kaggle: Solo atención con los 58,,,,,,0.915,0.904
+03-modelos,Kaggle: Base + atención con los 58 (final),,,,,,0.924,0.913
+03-modelos,Kaggle: Todas,,,,,,0.926,0.914
