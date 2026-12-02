@@ -72,7 +72,7 @@ axes[1].legend(fontsize=7.5)
 fig.savefig(SALIDA / "atencion_cortes.pdf")
 
 # 4. Ruta de mejora (AUC en los 58 y en Kaggle)
-pasos = [("Solo metadatos", 0.601, None), ("ResNet congelado\n(línea base)", 0.785, None),
+pasos = [("Solo metadatos", 0.601, None), ("ResNet congelado\n(línea base)", 0.784, None),
          ("RadImageNet\ncongelado", 0.814, None), ("Ajuste fino\nRadImageNet", 0.874, None),
          ("Ajuste fino\nOrthoFoundation", 0.877, None), ("Ensamble\nbase", 0.894, 0.918),
          ("Ensamble\nbase + atención", 0.905, 0.924)]

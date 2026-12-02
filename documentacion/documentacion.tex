@@ -132,6 +132,8 @@ El trabajo está dividido en cinco libretas de Jupyter y un paquete de Python qu
   \item \archivo{04-envio-final.ipynb}: la inferencia en Kaggle (capítulo~\ref{cap:04}).
 \end{enumerate}
 
+Al final, el capítulo~\ref{cap:investigaciones} resume las investigaciones de Javier y Amaya y qué se tomó de cada una.
+
 \begin{table}[h]
   \caption{Estructura del repositorio.}
   \label{tab:repositorio}
@@ -163,7 +165,7 @@ El trabajo está dividido en cinco libretas de Jupyter y un paquete de Python qu
 El modelo final es un ensamble de cuatro redes neuronales: dos redes preentrenadas en imágenes médicas (RadImageNet y OrthoFoundation), cada una con dos formas de ver el estudio (una entrada base de 3 series y una entrada con atención de 5 series en 2.5D). Se entrenaron con pseudo-etiquetas extraídas de los reportes por un LLM más los 58 estudios con etiquetas reales.
 
 \begin{destacado}
-Modelo final en Kaggle: AUC 0.924 en el leaderboard público y 0.913 en el privado, contra 0.785 de la línea base en los 58 estudios etiquetados.
+Modelo final en Kaggle: AUC 0.924 en el leaderboard público y 0.913 en el privado (lugar equivalente 3857 de 6299 equipos), contra 0.784 de la línea base en los 58 estudios etiquetados.
 \end{destacado}
 
 \begin{figure}[h]
@@ -233,7 +235,7 @@ La libreta cierra con una tabla que traduce cada hallazgo de la exploración en 
 
 \decision{Traducir los reportes al inglés con un LLM local (Qwen con vLLM) y usar sus embeddings}
 {Los reportes están en nueve idiomas y creíamos que mencionaban hallazgos que no están en las etiquetas, así que traducirlos permitiría tratarlos de forma uniforme.}
-{No se usó. En la prueba no hay reportes, así que no pueden ser una entrada del modelo; y un LLM multilingüe puede leerlos en su idioma original. Además, vLLM no funcionaba con las GPUs AMD del clúster y se quitó del entorno.}
+{No se usó. En la prueba no hay reportes, así que no pueden ser una entrada del modelo; y un LLM multilingüe puede leerlos en su idioma original. Además, el paquete vLLM que habíamos instalado está hecho para GPUs NVIDIA y se quitó del entorno al configurar las GPUs AMD del clúster.}
 {Usamos los reportes solo para crear pseudo-etiquetas de los 4349 estudios sin etiqueta (capítulo~\ref{cap:05}), con un LLM que lee cada reporte en su idioma.}
 
 \decision{Redimensionar todas las imágenes a 160×160 píxeles}
@@ -373,8 +375,8 @@ La conclusión es que el clustering no separa los hallazgos por sí solo y no pu
 {Ordenamos por la posición física del corte, para que los cortes vecinos de la entrada 2.5D sean vecinos de verdad y la ventana 1 esté siempre en el mismo extremo del volumen.}
 
 \decision{Otros modelos preentrenados de rodilla (OrthoDiffusion, KneePreM, MRNet)}
-{Investigamos modelos específicos de rodilla como alternativa a RadImageNet y OrthoFoundation.}
-{No se usaron, por disponibilidad de los pesos, licencia o tipo de entrada.}
+{Investigamos modelos específicos de rodilla como alternativa a RadImageNet y OrthoFoundation (capítulo~\ref{cap:investigaciones}).}
+{No se usaron. OrthoDiffusion requiere una GPU NVIDIA y el clúster tiene GPUs AMD, además de convertir los datos a NIfTI; KneePreM y MRNet, por disponibilidad de los pesos o tipo de entrada.}
 {Comparamos ResNet-ImageNet, RadImageNet y OrthoFoundation, que tenían pesos oficiales y código para cargarlos.}
 
 \decision{Fuzzy C-Means para que un estudio perteneciera a varios grupos}
@@ -441,7 +443,7 @@ Entrenamos un clasificador binario por hallazgo. En validación cruzada, cada es
     Pseudo-etiquetas (referencia) & — & 0.832 & 0.80–0.86 \\
     Solo metadatos & 0.584 & 0.601 & 0.54–0.66 \\
     \filasombra
-    ResNet-ImageNet + regresión logística & 0.816 & 0.785 & 0.74–0.83 \\
+    ResNet-ImageNet + regresión logística & 0.816 & 0.784 & 0.74–0.83 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -472,7 +474,7 @@ La línea base funciona mejor en hallazgos grandes y visibles (quiste de Baker 0
 
 \decision{Descartar ResNet-ImageNet como línea base por depender del fabricante}
 {En el clustering, ResNet se agrupaba sobre todo por fabricante.}
-{No se descartó: un clasificador supervisado sí encuentra información clínica en sus embeddings (0.785 contra 0.601 de los metadatos).}
+{No se descartó: un clasificador supervisado sí encuentra información clínica en sus embeddings (0.784 contra 0.601 de los metadatos).}
 {La mantuvimos como línea base, por ser el modelo más simple razonable con imágenes.}
 
 % =====================================================================
@@ -625,6 +627,8 @@ Antes de ver resultados fijamos una regla: un envío reemplaza al anterior solo 
 
 Los resultados coinciden con la validación: la atención sola queda por debajo del ensamble base y la combinación base + atención por encima. Agregar los 58 ayuda un poco (+0.003). El ensamble de 8 redes queda solo 0.002 arriba, del tamaño del ruido, así que elegimos el de 4 redes: tarda la mitad en inferencia y cada red aporta una arquitectura o una entrada distinta. Kaggle da números más altos que la validación (unos +0.017), porque la validación se mide contra pseudo-etiquetas con errores y los modelos enviados se entrenaron con más estudios.
 
+\paragraph{Lugar en la tabla.} La competencia cerró el 22 de octubre de 2026 y nuestros envíos se hicieron después, así que Kaggle les da puntuación pero no lugar. Con la tabla privada final de 6299 equipos calculamos un \textbf{lugar equivalente}: 3856 equipos tienen un AUC privado mayor que 0.913 y 18 están empatados con él, así que el modelo final quedaría entre el lugar 3857 y el 3875, dentro del 61\,\% superior. El ganador obtuvo 0.960 y la mediana de los equipos fue 0.925.
+
 \section{Decisiones}
 
 \decision{Validar las redes solo en el pliegue 1}
@@ -740,6 +744,131 @@ Fuera de Kaggle, la libreta predice los 58 estudios etiquetados y compara el AUC
 {}
 
 % =====================================================================
+\chapter{Investigaciones del equipo}
+\label{cap:investigaciones}
+% =====================================================================
+
+Además del trabajo en las libretas, Javier y Amaya investigaron con asistentes de IA alternativas para las partes centrales del proyecto: la reducción de dimensión, el ajuste fino, las fuentes de etiquetas, los modelos de lenguaje para los reportes, los modelos preentrenados de rodilla y los métodos de clustering. Este capítulo resume cada investigación y, con el mismo formato de los capítulos anteriores, qué se tomó de ella, qué no y por qué.
+
+\section{Javier: reducción de dimensión, ajuste fino y datos}
+
+Javier usó Claude (Claude Sonnet 5.5, en claude.ai) para preparar un reporte sobre tres temas.
+
+\paragraph{Reducción de dimensión.} PCA es la opción general para reducir antes de un clasificador: es rápido, determinista y se aplica igual a validación y prueba. UMAP y t-SNE sirven solo para visualizar, y LDA se descartó porque da pocos componentes (a lo más uno menos que el número de clases) y el problema tiene 12 etiquetas. El equipo decidió no reducir la entrada de los clasificadores y usar PCA solo como control y UMAP solo para explorar.
+
+\paragraph{Ajuste fino.} A partir de repositorios y artículos de rodilla y de la competencia, el reporte propuso EfficientNet-B0, una red ligera con precedentes en entradas 2.5D, entrenando primero la cabeza y después toda la red con una tasa de aprendizaje baja. Los hiperparámetros eran puntos de partida, no resultados de las fuentes.
+
+\paragraph{Datos.} Los 4407 estudios con una serie por plano; los 4349 sin etiqueta con etiquetas suaves extraídas de los reportes por un LLM local; los 58 etiquetados para ajustar y evaluar con validación cruzada. Como idea, datos externos de rodilla (MRNet, fastMRI+, OAI y SKM-TEA), si las reglas lo permitían.
+
+\subsection*{Qué tomamos de la investigación}
+
+\decision{PCA antes del clasificador}
+{Los embeddings tienen hasta 12\,291 columnas por estudio y solo 4349 estudios.}
+{Se usó solo en el clustering (50 componentes, capítulo~\ref{cap:05}), donde confirmamos que no quitaba información relevante. En los clasificadores no se redujo la entrada, como decidió el equipo.}
+{En la regresión logística controlamos el exceso de dimensiones con regularización L2 elegida por validación cruzada (capítulo~\ref{cap:02}).}
+
+\decision{LDA para reducir dimensión}
+{Es la reducción supervisada clásica.}
+{No se usó: da como máximo un componente menos que el número de clases, y aquí hay 12 etiquetas binarias independientes.}
+{PCA en el clustering y ninguna reducción en los clasificadores.}
+
+\decision{EfficientNet-B0 para el ajuste fino}
+{Es ligera y tiene precedentes en entradas 2.5D.}
+{No se usó: preferimos redes preentrenadas con imágenes médicas, que ya habíamos comparado como extractores congelados.}
+{Ajustamos RadImageNet (ResNet-50) y OrthoFoundation (ViT-L). La entrada 2.5D sí la usamos después, en el modelo con atención (capítulo~\ref{cap:03}).}
+
+\decision{Entrenar primero la cabeza y después toda la red}
+{Evita que los gradientes de una cabeza aleatoria dañen los pesos preentrenados al inicio.}
+{Se usó una variante: la cabeza y la red se entrenan juntas desde el inicio, pero la cabeza con una tasa de aprendizaje 10 veces mayor y con calentamiento al principio. En OrthoFoundation solo se entrenan los últimos 6 bloques.}
+{}
+
+\decision{Etiquetas suaves de los reportes con un LLM local}
+{Una probabilidad por hallazgo conserva la incertidumbre de frases como “posible desgarro”.}
+{No se usó: en lugar de montar un servidor de LLM local en el clúster, etiquetamos con un LLM más capaz.}
+{Etiquetas binarias con Claude Opus 5.5 y \emph{label smoothing} al entrenar. Las etiquetas suaves quedaron como trabajo futuro.}
+
+\decision{Usar los 58 etiquetados para ajustar y evaluar con validación cruzada}
+{Son las únicas etiquetas reales.}
+{No se usó: con 58 estudios, elegir hiperparámetros con ellos y medir con ellos sobreestimaría el resultado.}
+{Los 58 quedaron solo como prueba, y la validación cruzada se hizo sobre las 4349 pseudo-etiquetas. Al final sí los agregamos al entrenamiento del modelo final (capítulo~\ref{cap:03}).}
+
+\decision{Datos externos de rodilla (MRNet, fastMRI+, OAI, SKM-TEA)}
+{Más resonancias etiquetadas podrían compensar la falta de etiquetas.}
+{No se usaron directamente: cada conjunto tiene otras etiquetas y otros protocolos, y quedaron solo como idea, sujeta a las reglas de la competencia.}
+{Los aprovechamos de forma indirecta: OrthoFoundation se preentrenó con imágenes de OAI y fastMRI, entre otras.}
+
+\section{Amaya: modelos de lenguaje, imágenes DICOM, modelos preentrenados y clustering}
+
+Amaya usó Claude (Claude Opus 5.5) para investigar varios temas a lo largo del proyecto.
+
+\paragraph{Modelos de lenguaje para los reportes.} Buscó un modelo de Ollama multilingüe para traducir los reportes al inglés, extraer palabras clave y quitar \emph{stopwords}. La recomendación principal fue \archivo{qwen3.5:9b} (201 idiomas, 6.6\,GB); \archivo{qwen3.8:27b} es mejor si hay unos 24\,GB de memoria; \archivo{gemma4:12b} pide menos memoria; \archivo{aya-expanse:8b} cubre solo 23 idiomas y tiene contexto corto; y \archivo{translategemma:12b} solo traduce.
+
+\paragraph{Imágenes DICOM.} Cómo leerlas con \archivo{pydicom} y mostrarlas con \archivo{matplotlib}, cómo aplicar \archivo{RescaleSlope}, ventanas e inversión \archivo{MONOCHROME1}, y cómo ver varios cortes de una serie.
+
+\paragraph{Modelos preentrenados de rodilla.} Las mejores opciones fueron OrthoFoundation (radiografía y RM), OrthoDiffusion (RM en 3D), KneePreM y MRNet, y como alternativas generales RadImageNet y DINOv3. De OrthoFoundation confirmó que los pesos son públicos (ViT-L sobre DINOv3, 1.2\,GB, licencia MIT), que trabaja con cortes de 224×224 y normalización de ImageNet, y que el ajuste fino había que escribirlo. OrthoDiffusion usa un modelo por plano con volúmenes de 16 cortes de 256×256, trae scripts de ajuste fino y de fusión de planos, y requiere convertir los DICOM a NIfTI y una GPU NVIDIA.
+
+\paragraph{Explicabilidad.} El aprendizaje por transferencia es una metodología estándar y defendible: el modelo base es una caja negra, pero las predicciones se pueden explicar con mapas de atención, Grad-CAM, pruebas de oclusión o proyecciones UMAP. El aporte propio está en el pipeline de DICOM, la adaptación del modelo y la tabla comparativa de modelos.
+
+\paragraph{Clustering.} Con imágenes, el algoritmo es el mismo, pero hay que agrupar representaciones (embeddings de una red preentrenada), no píxeles, y cuidar el efecto del equipo. Revisó el clustering espectral (bueno para formas no convexas, pero cuesta $O(n^2)$ y no predice datos nuevos), Fuzzy C-Means y sus variantes, y una taxonomía de métodos supervisados, no supervisados y semisupervisados. Con pocas etiquetas y varios hallazgos por rodilla, la conclusión fue que el problema es \textbf{semisupervisado y multietiqueta}: un modelo de sí o no por hallazgo, métricas por hallazgo y cuidar la separación por paciente.
+
+\subsection*{Qué tomamos de la investigación}
+
+\decision{Traducir los reportes con un modelo local de Ollama}
+{Los reportes están en nueve idiomas y queríamos extraer palabras clave en inglés.}
+{No se usó: en la prueba no hay reportes, así que no podían ser entrada del modelo; solo servían para etiquetar el entrenamiento.}
+{Un LLM multilingüe (Claude Opus 5.5) leyó cada reporte en su idioma y dio directamente las 12 pseudo-etiquetas, sin traducir ni quitar \emph{stopwords}.}
+
+\decision{Leer y visualizar los DICOM con \archivo{pydicom} y \archivo{matplotlib}}
+{Es la forma estándar de ver los cortes y sus metadatos.}
+{Se usó en la exploración (capítulo~\ref{cap:01}) y como base de la estandarización. La conversión a unidades Hounsfield no aplica, porque es propia de la tomografía.}
+{}
+
+\decision{Agrupar embeddings de redes preentrenadas en lugar de píxeles}
+{Los píxeles tienen demasiadas dimensiones y poco significado.}
+{Se usó en el clustering (capítulo~\ref{cap:05}), y confirmó la advertencia sobre el efecto del equipo: los embeddings de ResNet se agrupan por fabricante.}
+{}
+
+\decision{OrthoFoundation como modelo de rodilla}
+{Pesos públicos con licencia MIT y preentrenamiento con resonancias de rodilla.}
+{Se usó: es una de las dos redes del modelo final. Escribimos su carga y su ajuste fino sobre el código de DINOv3, como anticipaba la investigación.}
+{}
+
+\decision{OrthoDiffusion, el modelo que eligió Amaya}
+{Está hecho para RM de rodilla por plano y trae scripts de ajuste fino y fusión de planos.}
+{No se usó: requiere una GPU NVIDIA y el clúster tiene GPUs AMD; además pide convertir todo a NIfTI y adaptar rutas y etiquetas fijas en su código.}
+{Usamos OrthoFoundation con nuestro propio código. Su idea de entrada (16 cortes por plano a 256×256) es la misma de nuestro modelo base, y su medida del peso de cada plano por diagnóstico tiene su equivalente en nuestros mapas de atención por serie.}
+
+\decision{Explicar las predicciones con Grad-CAM, oclusión o mapas de atención}
+{Para defender un modelo de caja negra.}
+{Se usaron mapas de atención: el modelo con atención muestra qué series y cortes mira para cada hallazgo (capítulo~\ref{cap:03}).}
+{Grad-CAM y las pruebas de oclusión no se hicieron por tiempo.}
+
+\decision{Comparar modelos desde ImageNet, genéricos médicos y de rodilla}
+{Es la tabla que muestra el aporte del preentrenamiento.}
+{Se usó: ResNet-ImageNet, RadImageNet y OrthoFoundation, con extractor congelado y con ajuste fino (capítulo~\ref{cap:03}).}
+{}
+
+\decision{Clustering espectral}
+{Encuentra grupos de formas no convexas.}
+{No se usó: los embeddings forman una nube continua, cuesta $O(n^2)$ con miles de estudios y no asigna grupo a estudios nuevos.}
+{K-means y HDBSCAN.}
+
+\decision{Enfoque semisupervisado con Label Spreading y \emph{active learning}}
+{Con pocas etiquetas, propagarlas a los estudios cercanos aprovecha los datos sin etiqueta.}
+{No se usó: como los embeddings se agrupan sobre todo por fabricante, propagar 58 etiquetas por similitud probablemente habría propagado el equipo más que el hallazgo; y no había forma de etiquetar más estudios.}
+{Usamos otra forma de aprendizaje semisupervisado: un “maestro” externo (el LLM leyendo los reportes) etiquetó los 4349 estudios, y los modelos aprendieron de esas pseudo-etiquetas.}
+
+\decision{Un modelo de sí o no por hallazgo y métricas por hallazgo}
+{Una rodilla puede tener varios hallazgos, así que el clustering duro o un softmax no encajan.}
+{Se usó: 12 regresiones logísticas en la línea base, 12 salidas sigmoides independientes en las redes y AUC por hallazgo.}
+{}
+
+\decision{Voltear las rodillas izquierdas y recortar la articulación}
+{Así el compartimento medial queda siempre del mismo lado y la red ve solo la región de interés.}
+{No se hizo: el lado solo está en la mitad de los estudios y deducirlo de la geometría DICOM requería más tiempo.}
+{Centramos cada corte en un lienzo fijo sin recortar. Orientar las rodillas quedó como trabajo futuro; los mapas de atención muestran por qué ayudaría.}
+
+% =====================================================================
 \capitulosinnumero{Conclusiones}
 % =====================================================================
 
@@ -747,7 +876,7 @@ El proyecto partió de un problema con muy pocas etiquetas: 58 estudios etiqueta
 
 \begin{itemize}
   \item \textbf{Convertir los reportes en etiquetas.} Las pseudo-etiquetas extraídas con un LLM permitieron entrenar con 4349 estudios, y los modelos terminaron superando a las propias pseudo-etiquetas (0.832).
-  \item \textbf{El ajuste fino de redes preentrenadas en imágenes médicas}, que subió el AUC de 0.785 a 0.875: la mejora más grande del proyecto.
+  \item \textbf{El ajuste fino de redes preentrenadas en imágenes médicas}, que subió el AUC de 0.784 a 0.875: la mejora más grande del proyecto.
   \item \textbf{Ensambles de modelos distintos.} Promediar arquitecturas (CNN y ViT) y entradas (base y con atención) distintas ayudó; promediar copias de los mismos modelos casi no.
   \item \textbf{Una validación honesta.} Elegir todo con la validación, no con los 58 ni con el leaderboard, hizo que nuestras decisiones se sostuvieran en Kaggle.
 \end{itemize}
@@ -765,6 +894,7 @@ El detalle por integrante está en la sección 8 del README del repositorio. En 
 \begin{itemize}
   \item \textbf{Como parte del método.} Las pseudo-etiquetas de los 4407 reportes se generaron con Claude Opus 5.5 (capítulo~\ref{cap:05}).
   \item \textbf{Como asistente.} Usamos Claude Code (Claude Opus 5.5) para resolver dudas sobre los datos DICOM, los métodos de clustering y los modelos preentrenados; para escribir y probar módulos de código (extracción de metadatos, estandarización, embeddings, validación, ajuste fino y el paquete de Kaggle); para el código y la interpretación de celdas de las libretas; para revisar soluciones públicas de otros equipos; y para lanzar los trabajos en el clúster.
+  \item \textbf{Investigaciones.} Javier Leonardo Miranda Sánchez usó Claude (Claude Sonnet 5.5, en claude.ai) para investigar la reducción de dimensión, el ajuste fino y las fuentes de datos; Angel Alberto Amaya Soria usó Claude (Claude Opus 5.5) para investigar modelos de lenguaje multilingües, la lectura de DICOM, modelos preentrenados de rodilla, explicabilidad y métodos de clustering (capítulo~\ref{cap:investigaciones}).
   \item \textbf{Este documento.} Angel Fernando Bórquez Guerrero usó Claude Code (Claude Opus 5.5) para redactar un borrador de esta documentación a partir de las libretas, el README y los resultados, con el sistema de diseño que proporcionó el equipo.
 \end{itemize}
 

@@ -61,7 +61,7 @@ La **línea base** es lo más simple razonable con imágenes: ResNet-50 preentre
 | Paso | Validación | Prueba (58) | Kaggle público | ¿Funcionó? |
 |---|---|---|---|---|
 | Referencia: solo metadatos (fabricante, sexo, campo magnético) | 0.584 (5 pliegues) | 0.601 | | piso: casi azar |
-| **Línea base**: ResNet-ImageNet congelado + regresión logística | 0.816 (5 pliegues) | 0.785 | | |
+| **Línea base**: ResNet-ImageNet congelado + regresión logística | 0.816 (5 pliegues) | 0.784 | | |
 | RadImageNet congelado (preentrenado en imágenes médicas) | 0.838 (5 pliegues) | 0.814 | | poco: +0.029, no significativo |
 | OrthoFoundation congelado (preentrenado en resonancias ortopédicas) | 0.831 (5 pliegues) | 0.809 | | poco |
 | **Ajuste fino** de RadImageNet (256 px) | 0.893 | 0.874 | | **sí: +0.090 [+0.057, +0.123]** |
@@ -108,7 +108,11 @@ Cómo se eligió:
 6. El resultado. 
 Puntuación del envío final (pública y privada, si la hay), lugar en la tabla o lugar equivalente, número de equipos y las capturas correspondientes.
 
-**Envío final: AUC público 0.924, privado 0.913** (ensamble de 4 redes con los 58). Capturas en `leaderboard/`.
+**Envío final: AUC público 0.924, privado 0.913** (ensamble de 4 redes con los 58).
+
+**Lugar equivalente: entre el 3857 y el 3875 de 6299 equipos** en la tabla privada (alrededor del 61 % superior). La competencia cerró el 22 de octubre de 2026 y nuestros envíos se hicieron después (*late submissions*), así que Kaggle les da puntuación pero no lugar. El lugar equivalente se calculó con la tabla privada final (`leaderboard/leaderboard_privado.csv`): 3856 equipos tienen un AUC privado mayor que 0.913 y 18 están empatados con él (Kaggle redondea a tres decimales). En la tabla pública, el 0.924 quedaría entre el lugar 3938 y el 3983. El ganador obtuvo 0.960 en la privada y la mediana de los equipos fue 0.925.
+
+Capturas y datos en `leaderboard/`: `envios.png` (nuestros 5 envíos con sus puntuaciones) y las tablas pública y privada descargadas de Kaggle.
 
 | Envío | Redes | AUC público | AUC privado |
 |---|---|---|---|
@@ -163,6 +167,10 @@ Uso de IA:
 - Cambios en la libreta 05 (secciones 2.1, 2.2 y 2.4): Angel Fernando Bórquez Guerrero usó Claude Code (Claude Opus 5.5) para agregar la regla de 5 series, el orden de los cortes por posición y el análisis de los volúmenes nuevos.
 - Mejoras a partir de otras soluciones de la competencia: Angel Fernando Bórquez Guerrero usó Claude Code (Claude Opus 5.5) para revisar las soluciones públicas de otros equipos y proponer mejoras (entrada 2.5D, más cortes, atención por hallazgo, etiquetas suaves, reetiquetado, etiquetas multimodales y orientación de las rodillas). Claude Code redactó la sección 7 de este README con las que el equipo eligió dejar para trabajo futuro.
 - Secciones 1 a 6 y 9 de este README: Angel Fernando Bórquez Guerrero usó Claude Code (Claude Opus 5.5) para redactar un borrador a partir de las libretas (problema, hallazgos de los datos y decisiones, validación contra el leaderboard, ruta de mejora, modelo final, envíos y comandos de reproducción), que el equipo revisó.
+- Investigación sobre reducción de dimensión, ajuste fino y datos: Javier Leonardo Miranda Sánchez usó Claude (Claude Sonnet 5.5, en claude.ai) para preparar un reporte sobre PCA, UMAP, t-SNE y LDA, el ajuste fino con EfficientNet-B0 (primero la cabeza y después toda la red), el uso de los reportes como etiquetas suaves y conjuntos de datos externos de rodilla (MRNet, fastMRI+, OAI y SKM-TEA). Qué se tomó de cada punto está en el capítulo 7 de `documentacion/`.
+- Investigación sobre modelos de lenguaje, DICOM, modelos preentrenados y clustering: Angel Alberto Amaya Soria usó Claude (Claude Opus 5.5) para comparar modelos de Ollama multilingües para traducir los reportes, obtener código para visualizar DICOM con `pydicom`, revisar modelos preentrenados de rodilla (OrthoFoundation, OrthoDiffusion, KneePreM, MRNet), la explicabilidad del aprendizaje por transferencia, el repositorio de OrthoFoundation y la adaptación de OrthoDiffusion (incluido un script de conversión de DICOM a NIfTI que no se usó), y métodos de clustering (espectral, Fuzzy C-Means y sus variantes, y enfoques semisupervisados y multietiqueta). Qué se tomó de cada punto está en el capítulo 7 de `documentacion/`.
+- Formato de las libretas: Angel Fernando Bórquez Guerrero usó Claude Code (Claude Opus 5.5) para dar un formato uniforme a las cinco libretas (encabezado con índice, numeración y niveles de títulos, separadores y recuadros de hallazgos y conclusiones) y para el formato de las tablas de las libretas 02 y 03 (`src/rsna_knee/estilo.py`).
+- Lugar equivalente en el leaderboard: Angel Fernando Bórquez Guerrero usó Claude Code (Claude Opus 5.5) para calcular el lugar equivalente a partir de las tablas pública y privada descargadas de Kaggle.
 - Documentación del proyecto (`documentacion/`): Angel Fernando Bórquez Guerrero usó Claude Code (Claude Opus 5.5) para redactar un borrador del documento en LaTeX con el sistema de diseño Investigación UNISON (portada, índice, introducción, un capítulo por libreta con sus secciones y las decisiones tomadas) y para generar sus figuras.
 - Declaración de uso de IA: Angel Fernando Bórquez Guerrero usó Claude Code (Claude Opus 5.5) para redactar y agregar las entradas de esta lista.
 
